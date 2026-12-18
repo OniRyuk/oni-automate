@@ -994,9 +994,17 @@ public class MainActivity extends Activity {
         listScroll.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout list=new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(0,0,0,dp(16)); listScroll.addView(list); shell.addView(listScroll);
-        Button back=btn("Back",FIELD,TEXT);
-        back.setOnClickListener(v->{ hideKeyboard(); home(); }); shell.addView(back);
-        tipButton(shell);
+        LinearLayout foot=new LinearLayout(this); foot.setOrientation(LinearLayout.HORIZONTAL);
+        Button back=smallBtn("Back",TEXT);
+        back.setLayoutParams(new LinearLayout.LayoutParams(0,dp(52),1));
+        back.setOnClickListener(v->{ hideKeyboard(); home(); }); foot.addView(back);
+        Button tip=smallBtn("Tip $RoninRyuk",Color.WHITE);
+        tip.setBackground(bg(0xFF00C244,18,0));
+        LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(0,dp(52),2); tlp.leftMargin=dp(10);
+        tip.setLayoutParams(tlp);
+        tip.setOnClickListener(v->{ try{ startActivity(new Intent(Intent.ACTION_VIEW,
+            android.net.Uri.parse("https://cash.app/$RoninRyuk"))); }catch(Exception e){} });
+        foot.addView(tip); shell.addView(foot);
         root=list; scroll=listScroll; setContentView(shell);
 
         Runnable[] render=new Runnable[1];
