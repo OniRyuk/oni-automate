@@ -62,8 +62,12 @@ public class MainActivity extends Activity {
             |WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
         if(checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},1);
-        EngineService.start(this); home(); }
-    protected void onResume(){ super.onResume(); }
+        EngineService.start(this);
+        boolean skipped=getSharedPreferences("oni",MODE_PRIVATE).getBoolean("setupSkipped",false);
+        if(!setupComplete()&&!skipped) setupWizard(); else home(); }
+    protected void onResume(){ super.onResume();
+        EngineService.start(this);
+        if(inSetup) setupWizard(); }
 
     // ---------- Templates ----------
     static Flow tplFlow(String name,int trig,String tv,Flow.Step... steps){
@@ -337,6 +341,92 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ---------- Setup wizard: explanatory, shown until complete ----------
+    boolean inSetup=false;
+    boolean setupComplete(){
+        android.os.PowerManager pm=(android.os.PowerManager)getSystemService(POWER_SERVICE);
+        boolean batt=pm==null||pm.isIgnoringBatteryOptimizations(getPackageName());
+        return KarakuriAccessibilityService.isBound()
+            && KarakuriNotificationListener.isEnabled(this) && batt;
+    }
+    void setupWizard(){ inSetup=true; setRoot();
+        boolean a11y=KarakuriAccessibilityService.isEnabled(this);
+        boolean bound=KarakuriAccessibilityService.isBound();
+        boolean notif=KarakuriNotificationListener.isEnabled(this);
+        android.os.PowerManager pm=(android.os.PowerManager)getSystemService(POWER_SERVICE);
+        boolean batt=pm==null||pm.isIgnoringBatteryOptimizations(getPackageName());
+        root.addView(tv("絡繰  KARAKURI",28,RED,true));
+        root.addView(tv("Your phone, on strings. Before your flows can pull those strings, "
+            +"Karakuri needs three things Android makes you grant yourself. Here's exactly "
+            +"what each one does, why it's needed, and what happens without it.",16,TEXT,false));
+        root.addView(tv("Nothing is sent anywhere. No account, no tracking. "
+            +"Community flows can never use these powers — only flows you make.",15,GOLD,false));
+
+        LinearLayout c1=cardBox();
+        c1.addView(tv((bound?"✓ ":"1. ")+"Accessibility — the hands",19,bound?GOLD:RED,true));
+        c1.addView(tv("Lets your flows tap buttons, type text, scroll, and read what's on screen "
+            +"inside other apps. This is how \"message someone\" finds the right chat, checks the "
+            +"header so it never messages the wrong person, types, and sends.\n"
+            +"Without it: flows still run (notifications, battery, time, media…), but any tap/type "
+            +"step fails safe and does nothing.\n"
+            +"Status: "+(bound?"ON and running ✓":a11y?"ON but not running — toggle Karakuri off, then back on":"off"),15,TEXT,false));
+        if(!bound){ Button b=btn("Open Accessibility settings",CRIM,Color.WHITE);
+            b.setOnClickListener(v->openA11ySettings()); c1.addView(b);
+            c1.addView(tv("Then: Installed apps → Karakuri → turn it on → Allow. Come back here — this screen updates itself.",14,MUTED,false)); }
+        root.addView(c1);
+
+        LinearLayout c2=cardBox();
+        c2.addView(tv((notif?"✓ ":"2. ")+"Notification access — the ears",19,notif?GOLD:RED,true));
+        c2.addView(tv("Lets flows notice notifications and wait for replies — e.g. send a message, "
+            +"then do something when they answer. The reply text lands in %NOTIF_TITLE / %NOTIF_TEXT "
+            +"for your next steps.\n"
+            +"Without it: \"wait for reply\" and notification triggers can't work.\n"
+            +"Status: "+(notif?"ON ✓":"off"),15,TEXT,false));
+        if(!notif){ Button b=btn("Grant Notification access",CRIM,Color.WHITE);
+            b.setOnClickListener(v->openNotifSettings()); c2.addView(b);
+            c2.addView(tv("Then: find Karakuri in the list → turn it on → Allow.",14,MUTED,false)); }
+        root.addView(c2);
+
+        LinearLayout c3=cardBox();
+        c3.addView(tv((batt?"✓ ":"3. ")+"Unrestricted battery — staying awake",19,batt?GOLD:RED,true));
+        c3.addView(tv("Phones kill background apps to save battery. If Karakuri's engine gets killed, "
+            +"time and battery flows silently miss. Unrestricted battery keeps the engine alive.\n"
+            +"Status: "+(batt?"unrestricted ✓":"restricted — flows may miss"),15,TEXT,false));
+        if(!batt){ Button b=btn("Allow unrestricted battery",CRIM,Color.WHITE);
+            b.setOnClickListener(v->{ try{ startActivity(new Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                android.net.Uri.parse("package:"+getPackageName()))); }
+                catch(Exception e){ Toast.makeText(this,"Settings > Apps > Karakuri > Battery > Unrestricted",Toast.LENGTH_LONG).show(); } });
+            c3.addView(b); }
+        root.addView(c3);
+
+        if(bound&&notif&&batt){
+            root.addView(tv("All set — Karakuri has its hands, ears, and heartbeat. ✓",18,GOLD,true));
+            Button go=btn("Start making flows",CRIM,Color.WHITE);
+            go.setOnClickListener(v->{ inSetup=false; home(); }); root.addView(go);
+        } else {
+            Button check=btn("Check again",CARD,GOLD);
+            check.setOnClickListener(v->setupWizard()); root.addView(check);
+            Button skip=btn("Continue without finishing setup",FIELD,MUTED);
+            skip.setOnClickListener(v->{ inSetup=false;
+                getSharedPreferences("oni",MODE_PRIVATE).edit().putBoolean("setupSkipped",true).apply();
+                home(); }); root.addView(skip);
+            root.addView(tv("You can finish later in the More tab — but tap/type and wait-for-reply "
+                +"flows won't work until steps 1 and 2 are on.",14,MUTED,false));
+        }
+    }
+    void aboutCard(LinearLayout list){
+        LinearLayout card=cardBox();
+        String ver="?"; try{ ver=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }catch(Exception e){}
+        card.addView(tv("About Karakuri "+ver,18,GOLD,true));
+        card.addView(tv("絡繰 — the Edo mechanical puppets. Your phone, on strings.\n"
+            +"Free and open source (GPL-3.0). No ads, no tracking, no account.\n"
+            +"Source: github.com/OniRyuk/oni-automate\n"
+            +"Community: github.com/OniRyuk/oni-automate-community",15,TEXT,false));
+        Button setup=btn("Setup checklist",CARD,GOLD);
+        setup.setOnClickListener(v->setupWizard()); card.addView(setup);
+        list.addView(card);
+    }
     void tipButton(LinearLayout parent){
         Button tip=btn("Tip the dev  ·  CashApp $RoninRyuk",0xFF00C244,Color.WHITE);
         tip.setOnClickListener(v->{ try{
@@ -399,6 +489,7 @@ public class MainActivity extends Activity {
         Button comm=btn("Community flows",CRIM,Color.WHITE); comm.setOnClickListener(v->communityScreen()); list.addView(comm);
         Button submit=btn("Submit a flow for review",0xE61C0505,GOLD); submit.setOnClickListener(v->submitScreen()); list.addView(submit);
         Button inbox=btn("Inbox — submissions & mail",0xE61C0505,GOLD); inbox.setOnClickListener(v->inboxScreen()); list.addView(inbox);
+        aboutCard(list);
         Button log=btn("Activity log",0xE61C0505,GOLD); log.setOnClickListener(v->logScreen()); list.addView(log);
         Button dev=btn("Advanced / Dev tools",0xE61C0505,GOLD); dev.setOnClickListener(v->devScreen()); list.addView(dev);
         list.addView(tv("The engine runs quietly in the background and restarts after reboot.",14,MUTED,false));

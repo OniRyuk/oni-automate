@@ -1,0 +1,2 @@
+Setup wizard on first launch: Accessibility, notification access and
+battery explained step by step with live status. About/version card.
