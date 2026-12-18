@@ -345,7 +345,8 @@ public class MainActivity extends Activity {
     boolean inSetup=false;
     boolean setupComplete(){
         android.os.PowerManager pm=(android.os.PowerManager)getSystemService(POWER_SERVICE);
-        boolean batt=pm==null||pm.isIgnoringBatteryOptimizations(getPackageName());
+        boolean batt=pm==null||pm.isIgnoringBatteryOptimizations(getPackageName())
+            ||getSharedPreferences("oni",MODE_PRIVATE).getBoolean("battOk",false);
         return KarakuriAccessibilityService.isBound()
             && KarakuriNotificationListener.isEnabled(this) && batt;
     }
@@ -354,7 +355,8 @@ public class MainActivity extends Activity {
         boolean bound=KarakuriAccessibilityService.isBound();
         boolean notif=KarakuriNotificationListener.isEnabled(this);
         android.os.PowerManager pm=(android.os.PowerManager)getSystemService(POWER_SERVICE);
-        boolean batt=pm==null||pm.isIgnoringBatteryOptimizations(getPackageName());
+        boolean batt=pm==null||pm.isIgnoringBatteryOptimizations(getPackageName())
+            ||getSharedPreferences("oni",MODE_PRIVATE).getBoolean("battOk",false);
         root.addView(tv("絡繰  KARAKURI",28,RED,true));
         root.addView(tv("Your phone, on strings. Before your flows can pull those strings, "
             +"Karakuri needs three things Android makes you grant yourself. Here's exactly "
@@ -397,7 +399,13 @@ public class MainActivity extends Activity {
                 android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                 android.net.Uri.parse("package:"+getPackageName()))); }
                 catch(Exception e){ Toast.makeText(this,"Settings > Apps > Karakuri > Battery > Unrestricted",Toast.LENGTH_LONG).show(); } });
-            c3.addView(b); }
+            c3.addView(b);
+            Button already=btn("I already set Unrestricted in Settings",CARD,GOLD);
+            already.setOnClickListener(v->{ getSharedPreferences("oni",MODE_PRIVATE)
+                .edit().putBoolean("battOk",true).apply(); setupWizard(); });
+            c3.addView(already);
+            c3.addView(tv("Some phones (Samsung) set this in their own battery screen where Android "
+                +"can't see it — if yours already says Unrestricted, tap above and Karakuri will take your word for it.",14,MUTED,false)); }
         root.addView(c3);
 
         if(bound&&notif&&batt){
