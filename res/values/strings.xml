@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_description">Lets your Karakuri flows see and tap inside other apps — open an app, tap buttons, type messages, wait for replies. It only does what your own flows tell it to, and nothing leaves your phone.</string>
+</resources>

@@ -1,0 +1,76 @@
+package com.oniryuk.automate;
+import org.json.*;
+import java.io.*; import java.net.*; import java.util.*;
+public class Community {
+    public static final String REPO="OniRyuk/oni-automate-community";
+    static final String[] BAD={"rm -rf","rm -fr","curl|sh","curl | sh","wget|sh","| sh","|sh","chmod","pm uninstall","pm disable","settings put","/data/data","su -c","sudo","mkfs","dd if=","reboot","factory reset","keylog","phishing"};
+    /** Actions never allowed in community flows: code execution, network
+     *  calls to arbitrary URLs (tracking/exfil), flow chaining, and ALL
+     *  3.0 UI/accessibility/notification/settings steps (16+) — a shared
+     *  flow must never tap, type, read the screen/notifications, or flip
+     *  settings on someone else's phone. */
+    static boolean blockedAction(int a){
+        if(a>=38){ // 4.0: only harmless new actions may be shared
+            return !(a==Flow.A_RANDOM||a==Flow.A_MATH||a==Flow.A_TEXT||a==Flow.A_BEEP
+                ||a==Flow.A_MEDIA||a==Flow.A_RINGER||a==Flow.A_ALARM||a==Flow.A_TIMER
+                ||a==Flow.A_MAPS||a==Flow.A_STOP); }
+        return a==Flow.A_SHELL||a==Flow.A_TERMUX||a==Flow.A_HTTP||a==Flow.A_RUNFLOW||a>=16;
+    }
+    /** Triggers never allowed in community flows: notification-reading and
+     *  the 3.0 settings/unlock triggers. */
+    static boolean blockedTrigger(int t){ return t>=11; }
+    /** Returns plain-English reason if unsafe, else null. Checked per step. */
+    public static String unsafeReason(Flow f){
+        if(blockedTrigger(f.trigger))
+            return "Blocked: \""+Flow.TRIGGERS[Math.min(f.trigger,Flow.TRIGGERS.length-1)]
+                +"\" triggers can't be shared or imported from Community.";
+        for(Flow.Step s:f.steps){
+            if(blockedAction(s.action))
+                return "Blocked: \""+Flow.ACTIONS[Math.min(s.action,Flow.ACTIONS.length-1)]
+                    +"\" steps can't be shared or imported from Community. Only safe actions are allowed there.";
+            String all=(f.name+" "+s.a1+" "+s.a2+" "+s.a3+" "+s.condVal).toLowerCase(Locale.US);
+            if(all.contains("password")||all.contains("passwd"))
+                return "Blocked: this mentions a password. Never put passwords in shared flows.";
+            for(String b:BAD) if(all.contains(b))
+                return "Blocked: this contains a dangerous pattern (\""+b+"\"). Community is non-harmful only.";
+            if(s.action==Flow.A_URL){ String u=s.a1.trim().toLowerCase(Locale.US);
+                if(u.startsWith("javascript:")||u.startsWith("data:")||u.startsWith("file:"))
+                    return "Blocked: that kind of link isn't allowed in Community flows."; }
+        }
+        return null;
+    }
+    public static class Item { public Flow flow; public String description="",author="unknown",category=""; public int downloads=0; }
+    static String get(String url) throws Exception {
+        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+        c.setRequestProperty("User-Agent","Karakuri"); c.setConnectTimeout(10000); c.setReadTimeout(10000);
+        BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));
+        StringBuilder sb=new StringBuilder(); String l; while((l=r.readLine())!=null) sb.append(l);
+        return sb.toString(); }
+    public static List<Item> fetch() throws Exception {
+        JSONArray arr=new JSONArray(get("https://api.github.com/repos/"+REPO+"/contents/flows"));
+        List<Item> out=new ArrayList<>();
+        for(int i=0;i<arr.length();i++){ JSONObject e=arr.getJSONObject(i);
+            String name=e.optString("name"); if(!name.endsWith(".json")) continue;
+            try{ JSONObject o=new JSONObject(get(e.getString("download_url")));
+                Item it=new Item(); it.flow=Flow.fromJson(o); it.flow.enabled=false;
+                it.description=o.optString("description",""); it.author=o.optString("author","unknown"); it.category=o.optString("category","");
+                it.downloads=o.optInt("downloads",0); out.add(it);
+            }catch(Exception ex){} }
+        Collections.sort(out,(a,b)->a.flow.name.compareToIgnoreCase(b.flow.name));
+        return out; }
+    /** New multi-step format; legacy action/a1/a2 mirror step 1 so older
+     *  app versions can still import the first step. */
+    public static String shareJson(Flow f,String description,String author){
+        return shareJson(f,description,author,""); }
+    public static String shareJson(Flow f,String description,String author,String category){
+        try{ f.syncLegacy(); JSONObject o=new JSONObject();
+            o.put("name",f.name); o.put("description",description); o.put("author",author); o.put("category",category);
+            o.put("trigger",f.trigger); o.put("triggerVal",f.triggerVal);
+            o.put("action",f.action); o.put("a1",f.a1); o.put("a2",f.a2);
+            JSONArray arr=new JSONArray(); for(Flow.Step s:f.steps) arr.put(s.toJson());
+            o.put("actions",arr); o.put("downloads",0);
+            return o.toString(2); }catch(Exception e){ return "{}"; } }
+    public static String fileName(String name){
+        String s=name.toLowerCase(Locale.US).replaceAll("[^a-z0-9]+","-").replaceAll("^-|-$","");
+        return (s.isEmpty()?"flow":s)+".json"; }
+}

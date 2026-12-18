@@ -1,0 +1,29 @@
+Karakuri (絡繰, the Edo mechanical puppets) is a user-friendly Android
+automation app with dev-level power under the hood. Build flows from plain-
+English cards: a trigger, then steps, each with its own condition.
+
+Triggers: time, battery level, charger, interval, Wi-Fi, screen on/off,
+app open, notification received, Bluetooth, airplane mode, Do Not Disturb,
+headphones, unlock.
+
+66 actions: notifications, open app/website, vibrate, flashlight, volume,
+media controls, ringer mode, beep, alarms, timers, calendar, maps, camera,
+share, email, SMS, call, contacts, random, math, text transforms,
+variables, branching, delays, run another flow, HTTP, clipboard, text to
+speech, shell (app sandbox), Termux commands, accessibility tap/type/scroll
+inside other apps, wait-for-reply, device info, location, lock screen,
+screenshot, wallpaper, files, ping, custom intents.
+
+Community flows: browse, search, filter by category, preview and import
+flows shared by other people. Community flows are safety-gated — no shell,
+Termux, HTTP, tap/type, notification reading, SMS/call, file or settings
+steps can be shared or imported, and everything you add starts turned OFF.
+You can submit your own flow for review from inside the app.
+
+No ads, no tracking, no account. Pure Java, no dependencies. Free; tips
+via CashApp are welcome but never required.
+
+Some abilities need permissions you grant yourself (Accessibility for
+tap/type in apps, Notification access for wait-for-reply, SMS/call/location
+only if your flows use them). Nothing is sent anywhere except the
+community flow list you choose to load and submissions you choose to send.

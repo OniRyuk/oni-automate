@@ -1,0 +1,4 @@
+Community navigation (search, categories, sort, prev/next preview), 28 new
+actions (66 total), CashApp tip button on every tab, in-app flow submission
+for community review, wake+swipe unlock (off by default), cleaner Japanese
+seigaiha UI with scrolling flow list.
