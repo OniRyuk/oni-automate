@@ -40,6 +40,7 @@ public class Community {
         return null;
     }
     public static class Item { public Flow flow; public String description="",author="unknown",category=""; public int downloads=0; }
+    public static String httpGet(String url) throws Exception { return get(url); }
     static String get(String url) throws Exception {
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
         c.setRequestProperty("User-Agent","Karakuri"); c.setConnectTimeout(10000); c.setReadTimeout(10000);

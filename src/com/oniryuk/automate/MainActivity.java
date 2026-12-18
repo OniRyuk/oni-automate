@@ -398,6 +398,7 @@ public class MainActivity extends Activity {
         tipButton(list);
         Button comm=btn("Community flows",CRIM,Color.WHITE); comm.setOnClickListener(v->communityScreen()); list.addView(comm);
         Button submit=btn("Submit a flow for review",0xE61C0505,GOLD); submit.setOnClickListener(v->submitScreen()); list.addView(submit);
+        Button inbox=btn("Inbox — submissions & mail",0xE61C0505,GOLD); inbox.setOnClickListener(v->inboxScreen()); list.addView(inbox);
         Button log=btn("Activity log",0xE61C0505,GOLD); log.setOnClickListener(v->logScreen()); list.addView(log);
         Button dev=btn("Advanced / Dev tools",0xE61C0505,GOLD); dev.setOnClickListener(v->devScreen()); list.addView(dev);
         list.addView(tv("The engine runs quietly in the background and restarts after reboot.",14,MUTED,false));
@@ -937,8 +938,8 @@ public class MainActivity extends Activity {
     // ---------- Community (4.0 navigation: search + categories + sort) ----------
     java.util.List<Community.Item> commItems=new ArrayList<>();
     boolean commLoaded=false;
-    String commQuery="", commCat="All", commSort="Name";
-    static final String[] COMM_CATS={"All","Battery","Time & reminders","Charging","Sound & media","Apps & web","Fun & random","Other"};
+    String commQuery="", commCat="★ Recommended", commSort="Name";
+    static final String[] COMM_CATS={"★ Recommended","All","Battery","Time & reminders","Charging","Sound & media","Apps & web","Fun & random","Other"};
     String commCategory(Community.Item it){
         if(it.category!=null&&!it.category.isEmpty()) return it.category;
         Flow f=it.flow;
@@ -952,16 +953,24 @@ public class MainActivity extends Activity {
         if(f.trigger==Flow.T_TIME||f.trigger==Flow.T_INTERVAL) return "Time & reminders";
         return "Other";
     }
+    static final String[] RECOMMENDED={"Low battery alert","Full charge alert","Morning greeting",
+        "Hydration reminder","Nightly wind-down","Charging toast","Battery saver nudge"};
+    boolean isRecommended(Community.Item it){
+        for(String n:RECOMMENDED) if(it.flow.name.equalsIgnoreCase(n)) return true;
+        return it.downloads>=25; }
     java.util.List<Community.Item> commFiltered(){
         java.util.List<Community.Item> out=new ArrayList<>();
         String q=commQuery.toLowerCase(Locale.US);
         for(Community.Item it:commItems){
-            if(!commCat.equals("All")&&!commCategory(it).equals(commCat)) continue;
+            if(commCat.equals("★ Recommended")&&!isRecommended(it)) continue;
+            if(!commCat.equals("All")&&!commCat.equals("★ Recommended")&&!commCategory(it).equals(commCat)) continue;
             if(!q.isEmpty()&&!(it.flow.name+" "+it.description+" "+it.author+" "+commCategory(it))
                     .toLowerCase(Locale.US).contains(q)) continue;
             out.add(it);
         }
-        if(commSort.equals("Most downloads"))
+        if(commCat.equals("★ Recommended"))
+            Collections.sort(out,(a,b)->b.downloads-a.downloads);
+        else if(commSort.equals("Most downloads"))
             Collections.sort(out,(a,b)->b.downloads-a.downloads);
         else if(commSort.equals("Author"))
             Collections.sort(out,(a,b)->a.author.compareToIgnoreCase(b.author));
@@ -1038,7 +1047,7 @@ public class MainActivity extends Activity {
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 TextView name=tv(it.flow.name,19,TEXT,true);
                 name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1)); row.addView(name);
-                TextView cat=tv(commCategory(it),12,GOLD,true);
+                TextView cat=tv((isRecommended(it)?"★ ":"")+commCategory(it),12,GOLD,true);
                 cat.setBackground(bg(0xCC260808,10,0xFF5A2A1A)); cat.setPadding(dp(8),dp(3),dp(8),dp(3));
                 row.addView(cat); card.addView(row);
                 if(!it.description.isEmpty()) card.addView(tv(it.description,15,MUTED,false));
@@ -1103,6 +1112,53 @@ public class MainActivity extends Activity {
         Button back=btn("Back to community",FIELD,TEXT); back.setOnClickListener(v->communityScreen()); root.addView(back);
     }
     // ---------- Submit a flow for community review ----------
+    // ---------- Inbox: submissions + mail from the community repo ----------
+    void inboxScreen(){ setRoot();
+        root.addView(tv("Inbox",26,RED,true));
+        root.addView(tv("Flow submissions waiting for your review, and mail from the community. "
+            +"Submissions arrive as GitHub pull requests; mail arrives as issues. Tap one to open it "
+            +"and approve, reply, or close it. No account or password inside this app.",15,MUTED,false));
+        LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+        root.addView(box);
+        box.addView(tv("Checking…",16,MUTED,false));
+        new Thread(()->{
+            StringBuilder sb=new StringBuilder();
+            java.util.List<String[]> rows=new java.util.ArrayList<>();
+            try{
+                org.json.JSONArray prs=new org.json.JSONArray(Community.httpGet(
+                    "https://api.github.com/repos/"+Community.REPO+"/pulls?state=open&per_page=50"));
+                for(int i=0;i<prs.length();i++){ org.json.JSONObject o=prs.getJSONObject(i);
+                    rows.add(new String[]{"📥 Submission for review","#"+o.optInt("number")+"  "+o.optString("title")
+                        +"  ·  by "+o.optJSONObject("user").optString("login"),o.optString("html_url")}); }
+                org.json.JSONArray iss=new org.json.JSONArray(Community.httpGet(
+                    "https://api.github.com/repos/"+Community.REPO+"/issues?state=open&per_page=50"));
+                for(int i=0;i<iss.length();i++){ org.json.JSONObject o=iss.getJSONObject(i);
+                    if(o.has("pull_request")) continue;
+                    rows.add(new String[]{"✉ Mail","#"+o.optInt("number")+"  "+o.optString("title")
+                        +"  ·  by "+o.optJSONObject("user").optString("login"),o.optString("html_url")}); }
+            }catch(Exception e){ sb.append("Couldn't check right now: ").append(e.getMessage()); }
+            runOnUiThread(()->{ box.removeAllViews();
+                if(sb.length()>0) box.addView(tv(sb.toString(),16,RED,false));
+                else if(rows.isEmpty()) box.addView(tv("All clear — no submissions waiting, no mail. ✓",17,GOLD,true));
+                for(String[] r:rows){
+                    LinearLayout card=cardBox();
+                    card.addView(tv(r[0],14,GOLD,true));
+                    card.addView(tv(r[1],16,TEXT,false));
+                    Button open=smallBtn("Open",GOLD);
+                    open.setOnClickListener(v->{ try{ startActivity(new Intent(Intent.ACTION_VIEW,
+                        android.net.Uri.parse(r[2]))); }catch(Exception e){} });
+                    card.addView(open); box.addView(card);
+                } });
+        }).start();
+        Button chat=btn("Community chat (GitHub Discussions)",CRIM,Color.WHITE);
+        chat.setOnClickListener(v->{ try{ startActivity(new Intent(Intent.ACTION_VIEW,
+            android.net.Uri.parse("https://github.com/"+Community.REPO+"/discussions"))); }catch(Exception e){} });
+        root.addView(chat);
+        root.addView(tv("Chat lives in GitHub Discussions — free account, works in the browser, "
+            +"nothing to host and no server to run. People can ask for help, suggest flows, and talk "
+            +"without touching the reviewed flow list.",14,MUTED,false));
+        Button back=btn("Back",FIELD,TEXT); back.setOnClickListener(v->home()); root.addView(back);
+    }
     void submitScreen(){ setRoot();
         root.addView(tv("Submit a flow for review",26,RED,true));
         root.addView(tv("Pick one of your flows, add your name and a description, and send it in. "
