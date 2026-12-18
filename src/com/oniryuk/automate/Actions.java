@@ -307,7 +307,9 @@ public class Actions {
                 return "Flow not found: "+a1; }
             case Flow.A_SHELL: {
                 java.lang.Process pr=new ProcessBuilder("sh","-c",a1).redirectErrorStream(true).start();
-                String out=readAll(pr.getInputStream(),4000); pr.waitFor();
+                String out=readAll(pr.getInputStream(),4000);
+                if(!pr.waitFor(60,java.util.concurrent.TimeUnit.SECONDS)){
+                    pr.destroyForcibly(); return "Shell timed out after 60s — killed"; }
                 out=out.trim(); if(out.isEmpty()) out="(no output, exit "+pr.exitValue()+")";
                 if(!s.a3.trim().isEmpty()) vars.put(s.a3.trim().toUpperCase(Locale.US).replace("%",""),out);
                 else notify(c,f.name,out);
@@ -608,7 +610,7 @@ public class Actions {
                 java.io.File dir=new java.io.File(c.getExternalFilesDir(null),"Karakuri");
                 dir.mkdirs();
                 String name=a1.trim().replaceAll("[^A-Za-z0-9._-]","_");
-                if(name.isEmpty()) name="notes.txt";
+                if(name.isEmpty()||name.replace(".","").isEmpty()) name="notes.txt";
                 java.io.File file=new java.io.File(dir,name);
                 boolean append=a2.startsWith("+");
                 String text=append?a2.substring(1):a2;
@@ -617,8 +619,9 @@ public class Actions {
                 return (append?"Appended to ":"Wrote ")+file.getAbsolutePath(); }
             case Flow.A_FILE_READ: {
                 String var=s.a3.trim().isEmpty()?"FILE":s.a3.trim().toUpperCase(Locale.US).replace("%","");
-                java.io.File file=new java.io.File(new java.io.File(c.getExternalFilesDir(null),"Karakuri"),
-                    a1.trim().replaceAll("[^A-Za-z0-9._-]","_"));
+                String rname=a1.trim().replaceAll("[^A-Za-z0-9._-]","_");
+                if(rname.replace(".","").isEmpty()) rname="notes.txt";
+                java.io.File file=new java.io.File(new java.io.File(c.getExternalFilesDir(null),"Karakuri"),rname);
                 if(!file.exists()){ vars.put(var,""); return "File not found: "+file.getAbsolutePath(); }
                 StringBuilder sb=new StringBuilder();
                 try(java.io.BufferedReader r=new java.io.BufferedReader(new java.io.FileReader(file))){

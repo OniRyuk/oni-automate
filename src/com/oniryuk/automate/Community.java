@@ -10,6 +10,7 @@ public class Community {
      *  flow must never tap, type, read the screen/notifications, or flip
      *  settings on someone else's phone. */
     static boolean blockedAction(int a){
+        if(a<0||a>=Flow.ACTIONS.length) return true;
         if(a>=38){ // 4.0: only harmless new actions may be shared
             return !(a==Flow.A_RANDOM||a==Flow.A_MATH||a==Flow.A_TEXT||a==Flow.A_BEEP
                 ||a==Flow.A_MEDIA||a==Flow.A_RINGER||a==Flow.A_ALARM||a==Flow.A_TIMER
@@ -18,15 +19,15 @@ public class Community {
     }
     /** Triggers never allowed in community flows: notification-reading and
      *  the 3.0 settings/unlock triggers. */
-    static boolean blockedTrigger(int t){ return t>=11; }
+    static boolean blockedTrigger(int t){ return t<0||t>=11||t>=Flow.TRIGGERS.length; }
     /** Returns plain-English reason if unsafe, else null. Checked per step. */
     public static String unsafeReason(Flow f){
         if(blockedTrigger(f.trigger))
-            return "Blocked: \""+Flow.TRIGGERS[Math.min(f.trigger,Flow.TRIGGERS.length-1)]
+            return "Blocked: \""+Flow.TRIGGERS[Math.max(0,Math.min(f.trigger,Flow.TRIGGERS.length-1))]
                 +"\" triggers can't be shared or imported from Community.";
         for(Flow.Step s:f.steps){
             if(blockedAction(s.action))
-                return "Blocked: \""+Flow.ACTIONS[Math.min(s.action,Flow.ACTIONS.length-1)]
+                return "Blocked: \""+Flow.ACTIONS[Math.max(0,Math.min(s.action,Flow.ACTIONS.length-1))]
                     +"\" steps can't be shared or imported from Community. Only safe actions are allowed there.";
             String all=(f.name+" "+s.a1+" "+s.a2+" "+s.a3+" "+s.condVal).toLowerCase(Locale.US);
             if(all.contains("password")||all.contains("passwd"))
@@ -34,8 +35,8 @@ public class Community {
             for(String b:BAD) if(all.contains(b))
                 return "Blocked: this contains a dangerous pattern (\""+b+"\"). Community is non-harmful only.";
             if(s.action==Flow.A_URL){ String u=s.a1.trim().toLowerCase(Locale.US);
-                if(u.startsWith("javascript:")||u.startsWith("data:")||u.startsWith("file:"))
-                    return "Blocked: that kind of link isn't allowed in Community flows."; }
+                if(!(u.startsWith("https://")||u.startsWith("http://")))
+                    return "Blocked: only http/https links are allowed in Community flows."; }
         }
         return null;
     }

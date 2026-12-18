@@ -186,7 +186,8 @@ public class Flow {
         f.id=o.optString("id",f.id); f.name=o.optString("name","My flow"); f.enabled=o.optBoolean("enabled",true);
         f.trigger=o.optInt("trigger",0); f.triggerVal=o.optString("triggerVal","08:00");
         JSONArray arr=o.optJSONArray("actions");
-        if(arr!=null && arr.length()>0){ for(int i=0;i<arr.length();i++) f.steps.add(Step.fromJson(arr.optJSONObject(i))); }
+        if(arr!=null && arr.length()>0){ for(int i=0;i<arr.length()&&i<200;i++){
+            JSONObject so=arr.optJSONObject(i); if(so!=null) f.steps.add(Step.fromJson(so)); } }
         else f.steps.add(new Step(o.optInt("action",0), o.optString("a1",""), o.optString("a2","")));
         f.lastState=o.optBoolean("lastState",false); f.lastDay=o.optInt("lastDay",-1);
         f.lastInterval=o.optLong("lastInterval",0); f.syncLegacy(); return f; }
