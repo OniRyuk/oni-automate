@@ -587,8 +587,13 @@ public class MainActivity extends Activity {
                     s.a2=hd.a2!=null?hd.a2.getText().toString().trim():"50"; }
                 else if(s.action==Flow.A_DND&&hd.pick!=null) s.a1=(String)hd.pick.getSelectedItem();
                 else if((s.action==Flow.A_SCROLL||s.action==Flow.A_SWIPE||s.action==Flow.A_GLOBAL
-                        ||s.action==Flow.A_OPEN_SETTINGS||s.action==Flow.A_KEY)&&hd.pick!=null)
+                        ||s.action==Flow.A_OPEN_SETTINGS||s.action==Flow.A_KEY||s.action==Flow.A_MEDIA
+                        ||s.action==Flow.A_RINGER||s.action==Flow.A_PANEL)&&hd.pick!=null)
                     s.a1=(String)hd.pick.getSelectedItem();
+                else if((s.action==Flow.A_DEVICE_INFO||s.action==Flow.A_TEXT)&&hd.pick!=null){
+                    if(s.action==Flow.A_TEXT) s.a1=hd.a1!=null?hd.a1.getText().toString().trim():"";
+                    s.a2=(String)hd.pick.getSelectedItem();
+                    if(s.action==Flow.A_DEVICE_INFO) s.a1=s.a2; }
                 else if(s.action==Flow.A_SETTINGS_TOGGLE&&hd.pick!=null){
                     s.a1=(String)hd.pick.getSelectedItem();
                     s.a2=hd.a2!=null?hd.a2.getText().toString().trim():"on"; }
@@ -611,7 +616,7 @@ public class MainActivity extends Activity {
                 LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
                 card.setBackground(bg(CARD,16,0xFF4A0D0D)); card.setPadding(dp(16),dp(12),dp(16),dp(12));
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,dp(6),0,dp(6)); card.setLayoutParams(lp);
-                card.addView(tv("Step "+(i+1),17,GOLD,true));
+                card.addView(tv("Step "+(i+1)+"  ·  "+s.summary(),16,GOLD,true));
                 Holder hd=new Holder(); holders.add(hd);
                 hd.act=spinner(Flow.ACTIONS,s.action); card.addView(hd.act);
                 LinearLayout fields=new LinearLayout(this); fields.setOrientation(LinearLayout.VERTICAL); card.addView(fields);
@@ -624,7 +629,13 @@ public class MainActivity extends Activity {
                     public void onNothingSelected(AdapterView<?> p){} });
                 card.addView(tv("Run this step…",15,GOLD,true));
                 hd.cond=spinner(Flow.CONDITIONS,s.cond); card.addView(hd.cond);
-                hd.condVal=field("Condition value (if needed)",s.condVal,InputType.TYPE_CLASS_TEXT); card.addView(hd.condVal);
+                hd.condVal=field("Condition value",s.condVal,InputType.TYPE_CLASS_TEXT); card.addView(hd.condVal);
+                Runnable condVis=()->hd.condVal.setVisibility(
+                    hd.cond.getSelectedItemPosition()==0?View.GONE:View.VISIBLE);
+                hd.cond.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+                    public void onItemSelected(AdapterView<?> p,View v,int pos,long id){ condVis.run(); }
+                    public void onNothingSelected(AdapterView<?> p){} });
+                condVis.run();
                 LinearLayout row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
                 Button up=smallBtn("↑ Up",TEXT);
                 up.setOnClickListener(v->{ if(i==0)return; hideKeyboard(); collect.get();
@@ -644,7 +655,7 @@ public class MainActivity extends Activity {
         Button addStep=btn("+ Add step",CARD,GOLD);
         addStep.setOnClickListener(v->{ hideKeyboard(); collect.get(); work.steps.add(new Flow.Step()); buildSteps[0].run(); });
         root.addView(addStep);
-        root.addView(tv("Variables you can use in text/commands/URLs: %BATT  %TIME  %DATE  %CHARGING  %FLOW — plus your own from \"Set a variable\", shell/HTTP \"save to variable\" (use as %NAME in later steps).",14,MUTED,false));
+        root.addView(tv("Variables for text/commands/URLs: %BATT %TIME %DATE %WEEKDAY %CHARGING %FLOW %MODEL %ANDROID %STORAGE_FREE_GB %RAM_FREE_MB %BATT_TEMP — plus your own from \"Set a variable\" and \"save to variable\" steps (%NAME in later steps).",14,MUTED,false));
 
         Button test=btn("Test now — run the steps",CARD,GOLD);
         test.setOnClickListener(v->{ hideKeyboard(); Flow n=collect.get();
@@ -837,7 +848,21 @@ public class MainActivity extends Activity {
                  {"Image URL","",""},
                  {"Name, phone","",""}};
                 int idx=s.action-38;
-                if(idx>=0&&idx<L.length){
+                if(s.action==Flow.A_MEDIA||s.action==Flow.A_RINGER||s.action==Flow.A_PANEL
+                        ||s.action==Flow.A_DEVICE_INFO||s.action==Flow.A_TEXT){
+                    String[] opts=s.action==Flow.A_MEDIA?new String[]{"play","pause","next","previous","stop"}
+                        :s.action==Flow.A_RINGER?new String[]{"silent","vibrate","normal"}
+                        :s.action==Flow.A_PANEL?new String[]{"wifi","nfc","volume","internet"}
+                        :s.action==Flow.A_DEVICE_INFO?new String[]{"storage","ram","ip","wifi","temp","model"}
+                        :new String[]{"upper","lower","reverse","length","trim"};
+                    String cur=s.action==Flow.A_TEXT?s.a2:s.a1;
+                    if(s.action==Flow.A_TEXT){ hd.a1=field("Text (can use %VARS)",s.a1,InputType.TYPE_CLASS_TEXT); box.addView(hd.a1); }
+                    hd.pick=spinner(opts,Math.max(0,Arrays.asList(opts).indexOf(cur))); box.addView(hd.pick);
+                    if(s.action==Flow.A_TEXT) box.addView(tv("For replace/first, edit the flow JSON: replace:old>new or first:10.",14,MUTED,false));
+                    if(idx>=0&&idx<L.length&&!L[idx][2].isEmpty()){
+                        hd.a3=field(L[idx][2],s.a3,InputType.TYPE_CLASS_TEXT); box.addView(hd.a3); }
+                }
+                else if(idx>=0&&idx<L.length){
                     if(!L[idx][0].isEmpty()){ hd.a1=field(L[idx][0],s.a1,InputType.TYPE_CLASS_TEXT); box.addView(hd.a1); }
                     if(!L[idx][1].isEmpty()){ hd.a2=field(L[idx][1],s.a2,InputType.TYPE_CLASS_TEXT); box.addView(hd.a2); }
                     if(!L[idx][2].isEmpty()){ hd.a3=field(L[idx][2],s.a3,InputType.TYPE_CLASS_TEXT); box.addView(hd.a3); }
