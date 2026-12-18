@@ -1,0 +1,31 @@
+Categories:
+  - Automation
+  - System
+License: GPL-3.0-or-later
+AuthorName: OniRyuk
+AuthorEmail: 299995786+OniRyuk@users.noreply.github.com
+SourceCode: https://github.com/OniRyuk/oni-automate
+IssueTracker: https://github.com/OniRyuk/oni-automate/issues
+
+AutoName: Karakuri
+
+RepoType: git
+Repo: https://github.com/OniRyuk/oni-automate.git
+
+Builds:
+  - versionName: '5.4'
+    versionCode: 32
+    commit: v5.4
+    sudo:
+      - apt-get update
+      - apt-get install -y openjdk-17-jdk-headless zip
+    output: Karakuri.apk
+    build:
+      - export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+      - export ANDROID_HOME=$$SDK$$
+      - ./build.sh
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: '5.4'
+CurrentVersionCode: 32
