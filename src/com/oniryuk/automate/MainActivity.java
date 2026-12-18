@@ -957,7 +957,7 @@ public class MainActivity extends Activity {
         "Hydration reminder","Nightly wind-down","Charging toast","Battery saver nudge"};
     boolean isRecommended(Community.Item it){
         for(String n:RECOMMENDED) if(it.flow.name.equalsIgnoreCase(n)) return true;
-        return it.downloads>=25; }
+        return false; } // downloads are author-claimed in JSON — never trusted for Recommended
     java.util.List<Community.Item> commFiltered(){
         java.util.List<Community.Item> out=new ArrayList<>();
         String q=commQuery.toLowerCase(Locale.US);

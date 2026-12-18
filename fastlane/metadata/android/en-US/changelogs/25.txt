@@ -1,0 +1,2 @@
+Security: backups disabled (flows stay on-device), Recommended is
+curated only (author-claimed download counts no longer trusted).
