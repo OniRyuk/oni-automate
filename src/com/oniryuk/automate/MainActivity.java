@@ -364,6 +364,25 @@ public class MainActivity extends Activity {
         root.addView(tv("Nothing is sent anywhere. No account, no tracking. "
             +"Community flows can never use these powers — only flows you make.",15,GOLD,false));
 
+        if(!bound||!notif){
+            LinearLayout c0=cardBox();
+            c0.addView(tv("Installed from a download? Read this first",19,GOLD,true));
+            c0.addView(tv("Android greys out Accessibility and Notification access for apps "
+                +"installed from a download link — that's Android's \"restricted settings\" lock, "
+                +"not Karakuri refusing. Unlock it once:\n"
+                +"Settings → Apps → Karakuri → ⋮ (top right) → Allow restricted settings → "
+                +"confirm with PIN/fingerprint. Then come back here and steps 1 and 2 will turn on.\n"
+                +"No ⋮ option? Try turning one of them on once first (you'll get the blocked popup), "
+                +"then the ⋮ menu item appears.",15,TEXT,false));
+            Button appSettings=btn("Open Karakuri app settings",CARD,GOLD);
+            appSettings.setOnClickListener(v->{ try{ startActivity(new Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:"+getPackageName()))); }
+                catch(Exception e){ Toast.makeText(this,"Settings > Apps > Karakuri > ⋮ > Allow restricted settings",Toast.LENGTH_LONG).show(); } });
+            c0.addView(appSettings);
+            root.addView(c0);
+        }
+
         LinearLayout c1=cardBox();
         c1.addView(tv((bound?"✓ ":"1. ")+"Accessibility — the hands",19,bound?GOLD:RED,true));
         c1.addView(tv("Lets your flows tap buttons, type text, scroll, and read what's on screen "
@@ -990,7 +1009,7 @@ public class MainActivity extends Activity {
                 for(int i=0;i<a.length();i++) in.add(Flow.fromJson(a.getJSONObject(i))); }
             else in.add(Flow.fromJson(o)); }
         if(replaceAll) Store.save(this,in);
-        else for(Flow f:in){ f.id=String.valueOf(System.nanoTime())+in.indexOf(f); Store.upsert(this,f); }
+        else for(Flow f:in){ f.id=String.valueOf(System.nanoTime())+in.indexOf(f); f.enabled=false; Store.upsert(this,f); }
         EngineService.start(this); return in.size();
     }
     void pasteDialog(String title,boolean replaceAll){
@@ -1086,6 +1105,7 @@ public class MainActivity extends Activity {
         java.util.List<Community.Item> out=new ArrayList<>();
         String q=commQuery.toLowerCase(Locale.US);
         for(Community.Item it:commItems){
+            if(it.heldForReview()) continue; // flagged tier: held until Scott reviews
             if(commCat.equals("★ Recommended")&&!isRecommended(it)) continue;
             if(!commCat.equals("All")&&!commCat.equals("★ Recommended")&&!commCategory(it).equals(commCat)) continue;
             if(!q.isEmpty()&&!(it.flow.name+" "+it.description+" "+it.author+" "+commCategory(it))
@@ -1175,6 +1195,8 @@ public class MainActivity extends Activity {
                 cat.setBackground(bg(0xCC260808,10,0xFF5A2A1A)); cat.setPadding(dp(8),dp(3),dp(8),dp(3));
                 row.addView(cat); card.addView(row);
                 if(!it.description.isEmpty()) card.addView(tv(it.description,15,MUTED,false));
+                if(Community.flaggedReason(it.flow)!=null)
+                    card.addView(tv("⚠ Flagged — sensitive actions, review before enabling",13,RED,true));
                 TextView sum=tv(it.flow.summary(),15,TEXT,false);
                 sum.setMaxLines(2); sum.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 card.addView(sum);
@@ -1213,6 +1235,8 @@ public class MainActivity extends Activity {
             if(s.action==Flow.A_URL) card.addView(tv("Full link: "+s.a1,15,GOLD,false));
         }
         root.addView(card);
+        String flag=Community.flaggedReason(f);
+        if(flag!=null) root.addView(tv("⚠ "+flag,15,RED,true));
         String bad=Community.unsafeReason(f);
         if(bad!=null){ root.addView(tv(bad,16,RED,true)); }
         else { Button add=btn("Add to my flows (starts OFF)",CRIM,Color.WHITE);
@@ -1315,7 +1339,10 @@ public class MainActivity extends Activity {
             Flow f=mine.get(pick.getSelectedItemPosition());
             status.removeAllViews();
             String bad=Community.unsafeReason(f);
+            String flag=Community.flaggedReason(f);
             if(bad!=null) status.addView(tv("✗ "+bad,16,RED,true));
+            else if(flag!=null) status.addView(tv("⚠ FLAGGED - PENDING REVIEW. "+flag
+                +" It will be submitted to flows-pending/ on GitHub and held there until reviewed.",16,RED,true));
             else status.addView(tv("✓ Passes the safety check — ready to submit.",16,GOLD,true));
             if(desc.getText().toString().trim().isEmpty())
                 status.addView(tv("Add a description so reviewers and users know what it does.",14,MUTED,false));
@@ -1345,7 +1372,7 @@ public class MainActivity extends Activity {
             try{
                 String json=Community.shareJson(f,desc.getText().toString(),author.getText().toString(),
                     cats[cat.getSelectedItemPosition()]);
-                String url="https://github.com/"+Community.REPO+"/new/main/flows?filename="
+                String url="https://github.com/"+Community.REPO+"/new/main/"+Community.submissionDir(f)+"?filename="
                     +java.net.URLEncoder.encode(Community.fileName(f.name),"UTF-8")
                     +"&value="+java.net.URLEncoder.encode(json,"UTF-8");
                 startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)));
@@ -1357,7 +1384,7 @@ public class MainActivity extends Activity {
             String bad=Community.unsafeReason(f);
             if(bad!=null){ Toast.makeText(this,bad,Toast.LENGTH_LONG).show(); return; }
             Intent i=new Intent(Intent.ACTION_SEND); i.setType("text/plain");
-            i.putExtra(Intent.EXTRA_SUBJECT,"Karakuri community submission: "+f.name);
+            i.putExtra(Intent.EXTRA_SUBJECT,Community.submissionTitle(f));
             i.putExtra(Intent.EXTRA_TEXT,Community.shareJson(f,desc.getText().toString(),
                 author.getText().toString(),cats[cat.getSelectedItemPosition()]));
             startActivity(Intent.createChooser(i,"Send flow for review")); });
@@ -1375,6 +1402,9 @@ public class MainActivity extends Activity {
         if(bad!=null){ root.addView(tv(bad,17,RED,true));
             root.addView(tv("You can still use this flow yourself — it just can't go to Community.",15,MUTED,false));
             Button back=btn("Back",FIELD,TEXT); back.setOnClickListener(v->home()); root.addView(back); return; }
+        String flag=Community.flaggedReason(f);
+        if(flag!=null) root.addView(tv("⚠ FLAGGED - PENDING REVIEW. "+flag
+            +" It will be submitted to flows-pending/ on GitHub and held there until reviewed.",16,RED,true));
         root.addView(tv("Your display name",16,GOLD,true));
         EditText author=field("Display name","OniRyuk",InputType.TYPE_CLASS_TEXT); root.addView(author);
         root.addView(tv("Description",16,GOLD,true));
@@ -1390,7 +1420,7 @@ public class MainActivity extends Activity {
         Button send=btn("Submit on GitHub",CRIM,Color.WHITE);
         send.setOnClickListener(v->{ hideKeyboard(); try{
             String json=Community.shareJson(f,desc.getText().toString(),author.getText().toString());
-            String url="https://github.com/"+Community.REPO+"/new/main/flows?filename="
+            String url="https://github.com/"+Community.REPO+"/new/main/"+Community.submissionDir(f)+"?filename="
                 +java.net.URLEncoder.encode(Community.fileName(f.name),"UTF-8")
                 +"&value="+java.net.URLEncoder.encode(json,"UTF-8");
             startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)));
@@ -1398,6 +1428,7 @@ public class MainActivity extends Activity {
         root.addView(send);
         Button shareJson=btn("Share JSON another way",CARD,GOLD);
         shareJson.setOnClickListener(v->{ Intent i=new Intent(Intent.ACTION_SEND); i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_SUBJECT,Community.submissionTitle(f));
             i.putExtra(Intent.EXTRA_TEXT,Community.shareJson(f,desc.getText().toString(),author.getText().toString()));
             startActivity(Intent.createChooser(i,"Share flow JSON")); });
         root.addView(shareJson);

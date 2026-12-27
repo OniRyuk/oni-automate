@@ -6,26 +6,35 @@ AuthorName: OniRyuk
 AuthorEmail: 299995786+OniRyuk@users.noreply.github.com
 SourceCode: https://github.com/OniRyuk/oni-automate
 IssueTracker: https://github.com/OniRyuk/oni-automate/issues
+Changelog: https://github.com/OniRyuk/oni-automate/releases
 
 AutoName: Karakuri
+
+AntiFeatures:
+  NonFreeNet:
+    en-US: |-
+      Optional community features (shared-flow list, submissions, chat) use
+      GitHub, and the optional tip button links to CashApp. Core automation
+      works fully offline with no account.
 
 RepoType: git
 Repo: https://github.com/OniRyuk/oni-automate.git
 
 Builds:
-  - versionName: '5.4'
-    versionCode: 32
-    commit: v5.4
+  - versionName: '5.5'
+    versionCode: 33
+    commit: v5.5
     sudo:
       - apt-get update
       - apt-get install -y openjdk-17-jdk-headless zip
-    output: Karakuri.apk
+    output: Karakuri-unsigned.apk
     build:
       - export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
       - export ANDROID_HOME=$$SDK$$
-      - ./build.sh
+      - UNSIGNED=1 ./build.sh
 
 AutoUpdateMode: Version
-UpdateCheckMode: Tags
-CurrentVersion: '5.4'
-CurrentVersionCode: 32
+UpdateCheckMode: Tags ^v[0-9.]+$
+UpdateCheckData: build.sh|--version-code (\d+)|build.sh|--version-name ([\d.]+)
+CurrentVersion: '5.5'
+CurrentVersionCode: 33

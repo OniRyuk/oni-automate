@@ -35,28 +35,61 @@ public class Community {
             for(String b:BAD) if(all.contains(b))
                 return "Blocked: this contains a dangerous pattern (\""+b+"\"). Community is non-harmful only.";
             if(s.action==Flow.A_URL){ String u=s.a1.trim().toLowerCase(Locale.US);
-                if(!(u.startsWith("https://")||u.startsWith("http://")))
-                    return "Blocked: only http/https links are allowed in Community flows."; }
+                if(!u.startsWith("https://"))
+                    return "Blocked: only https links are allowed in Community flows."; }
         }
         return null;
     }
-    public static class Item { public Flow flow; public String description="",author="unknown",category=""; public int downloads=0; }
+    /** Flagged tier (Scott, 2026-12-20): sensitive-but-allowed actions.
+     *  Clipboard + open-app can chain into Termux (write command, open
+     *  Termux, paste), and DND/volume/TTS/maps/alarm/ringer/media change
+     *  device state or speak/announce on someone else's phone. Such flows
+     *  are not blocked, but are auto-flagged on submission and held from
+     *  the Community list until Scott reviews them and confirms the
+     *  feature is acceptable for what it claims to do (he marks the flow
+     *  JSON "reviewed":true when approving). Personal flows unrestricted. */
+    static boolean flaggedAction(int a){
+        return a==Flow.A_CLIP||a==Flow.A_OPEN_APP||a==Flow.A_DND||a==Flow.A_VOLUME
+            ||a==Flow.A_TTS||a==Flow.A_MAPS||a==Flow.A_ALARM||a==Flow.A_TIMER
+            ||a==Flow.A_RINGER||a==Flow.A_MEDIA; }
+    /** Plain-English flag reason if the flow uses flagged-tier actions, else null. */
+    public static String flaggedReason(Flow f){
+        java.util.LinkedHashSet<String> names=new java.util.LinkedHashSet<>();
+        for(Flow.Step s:f.steps) if(flaggedAction(s.action))
+            names.add(Flow.ACTIONS[Math.max(0,Math.min(s.action,Flow.ACTIONS.length-1))]);
+        if(names.isEmpty()) return null;
+        return "Flagged for review: uses sensitive actions ("+String.join(", ",names)
+            +"). Clipboard + open-app can chain into other apps (e.g. Termux), so this "
+            +"stays out of Community until the maintainer reviews it and confirms it does "
+            +"only what it claims."; }
+    public static class Item { public Flow flow; public String description="",author="unknown",category=""; public int downloads=0;
+        /** flagged/reviewed as declared in the flow JSON. New submissions set
+         *  flagged=true, reviewed=false; Scott sets reviewed=true on approval.
+         *  Legacy flows merged before the flagged tier have neither field:
+         *  they were already reviewed to get merged, so they stay visible
+         *  with a warning badge instead of vanishing. */
+        public boolean flagged=false, reviewed=false;
+        public boolean heldForReview(){ return flagged&&!reviewed; } }
     public static String httpGet(String url) throws Exception { return get(url); }
     static String get(String url) throws Exception {
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
         c.setRequestProperty("User-Agent","Karakuri"); c.setConnectTimeout(10000); c.setReadTimeout(10000);
         BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));
-        StringBuilder sb=new StringBuilder(); String l; while((l=r.readLine())!=null) sb.append(l);
+        StringBuilder sb=new StringBuilder(); String l; while((l=r.readLine())!=null){ sb.append(l); if(sb.length()>2000000) throw new java.io.IOException("response too large"); }
         return sb.toString(); }
     public static List<Item> fetch() throws Exception {
         JSONArray arr=new JSONArray(get("https://api.github.com/repos/"+REPO+"/contents/flows"));
         List<Item> out=new ArrayList<>();
         for(int i=0;i<arr.length();i++){ JSONObject e=arr.getJSONObject(i);
             String name=e.optString("name"); if(!name.endsWith(".json")) continue;
-            try{ JSONObject o=new JSONObject(get(e.getString("download_url")));
+            String dl=e.getString("download_url");
+            if(!dl.startsWith("https://raw.githubusercontent.com/")) continue;
+            try{ JSONObject o=new JSONObject(get(dl));
                 Item it=new Item(); it.flow=Flow.fromJson(o); it.flow.enabled=false;
                 it.description=o.optString("description",""); it.author=o.optString("author","unknown"); it.category=o.optString("category","");
-                it.downloads=o.optInt("downloads",0); out.add(it);
+                it.downloads=o.optInt("downloads",0);
+                it.flagged=o.optBoolean("flagged",false); it.reviewed=o.optBoolean("reviewed",false);
+                out.add(it);
             }catch(Exception ex){} }
         Collections.sort(out,(a,b)->a.flow.name.compareToIgnoreCase(b.flow.name));
         return out; }
@@ -71,7 +104,17 @@ public class Community {
             o.put("action",f.action); o.put("a1",f.a1); o.put("a2",f.a2);
             JSONArray arr=new JSONArray(); for(Flow.Step s:f.steps) arr.put(s.toJson());
             o.put("actions",arr); o.put("downloads",0);
+            String flag=flaggedReason(f);
+            if(flag!=null){ o.put("flagged",true); o.put("reviewed",false); o.put("flagReason",flag); }
             return o.toString(2); }catch(Exception e){ return "{}"; } }
+    /** GitHub-side pause (Scott, 2026-12-20): flagged submissions go to
+     *  flows-pending/ in the community repo, never flows/. fetch() only
+     *  reads flows/, so a flagged flow cannot appear in Community even if
+     *  merged as-is. Scott approves by moving it to flows/ and setting
+     *  "reviewed":true in its JSON. See docs/community-review.md. */
+    public static String submissionDir(Flow f){ return flaggedReason(f)!=null?"flows-pending":"flows"; }
+    public static String submissionTitle(Flow f){
+        return (flaggedReason(f)!=null?"FLAGGED - PENDING REVIEW: ":"")+"Karakuri community submission: "+f.name; }
     public static String fileName(String name){
         String s=name.toLowerCase(Locale.US).replaceAll("[^a-z0-9]+","-").replaceAll("^-|-$","");
         return (s.isEmpty()?"flow":s)+".json"; }

@@ -10,12 +10,13 @@ export PATH="$JAVA_HOME/bin:$PATH"
 rm -rf build && mkdir -p build/gen build/classes build/dex
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/unsigned.apk -I "$JAR" --manifest AndroidManifest.xml \
-  --java build/gen --min-sdk-version 26 --target-sdk-version 34 --version-code 32 --version-name 5.4 build/res.zip
+  --java build/gen --min-sdk-version 26 --target-sdk-version 34 --version-code 33 --version-name 5.5 build/res.zip
 find src build/gen -name '*.java' > build/sources.txt
 javac -encoding UTF-8 -source 8 -target 8 -cp "$JAR" -d build/classes @build/sources.txt
 "$BT/d8" --lib "$JAR" --output build/dex $(find build/classes -name '*.class')
 cd build && zip -q unsigned.apk -j dex/classes.dex && cd ..
 "$BT/zipalign" -f 4 build/unsigned.apk build/aligned.apk
+if [ "$UNSIGNED" = "1" ]; then cp build/aligned.apk Karakuri-unsigned.apk; echo "OK unsigned: $(pwd)/Karakuri-unsigned.apk"; exit 0; fi
 if [ ! -f debug.keystore ]; then
   keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
     -alias oni -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Karakuri, O=OniRyuk"

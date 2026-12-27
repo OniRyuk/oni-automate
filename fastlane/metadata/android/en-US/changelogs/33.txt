@@ -1,0 +1,1 @@
+Restricted-settings setup help for download installs, plus security hardening: imported flows start off, https-only community links, redacted sensitive values in the activity log.

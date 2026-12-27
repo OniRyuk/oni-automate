@@ -52,6 +52,32 @@ public class Test {
         // shareJson contains no enabled=true
         String sj=Community.shareJson(flow(Flow.A_NOTIF,"hi",""),"d","me","Other");
         ck("share json parses", new JSONObject(sj).optString("name").equals("t"));
+        // Flagged tier: sensitive-but-allowed, not blocked
+        int[] flagged={Flow.A_CLIP,Flow.A_OPEN_APP,Flow.A_DND,Flow.A_VOLUME,Flow.A_TTS,
+            Flow.A_MAPS,Flow.A_ALARM,Flow.A_TIMER,Flow.A_RINGER,Flow.A_MEDIA};
+        for(int a:flagged){ ck("flagged action "+a, Community.flaggedReason(flow(a,"x",""))!=null);
+            ck("flagged not blocked "+a, Community.unsafeReason(flow(a,"x",""))==null); }
+        int[] unflagged={Flow.A_NOTIF,Flow.A_TOAST,Flow.A_VIBRATE,Flow.A_FLASH,Flow.A_RANDOM,
+            Flow.A_MATH,Flow.A_TEXT,Flow.A_BEEP,Flow.A_STOP};
+        for(int a:unflagged) ck("unflagged action "+a, Community.flaggedReason(flow(a,"x",""))==null);
+        // Clipboard+open-app chain flagged with reason naming both
+        Flow chain=flow(Flow.A_CLIP,"cmd",""); Flow.Step s2=new Flow.Step(); s2.action=Flow.A_OPEN_APP; s2.a1="Termux"; chain.steps.add(s2);
+        String cr=Community.flaggedReason(chain);
+        ck("clip+open chain flagged", cr!=null&&cr.contains("Termux"));
+        // Submission routing: flagged paused in flows-pending, safe in flows
+        ck("flagged dir pending", Community.submissionDir(chain).equals("flows-pending"));
+        ck("safe dir flows", Community.submissionDir(flow(Flow.A_NOTIF,"hi","")).equals("flows"));
+        ck("flagged title marked", Community.submissionTitle(chain).startsWith("FLAGGED - PENDING REVIEW"));
+        ck("safe title unmarked", !Community.submissionTitle(flow(Flow.A_NOTIF,"hi","")).contains("FLAGGED"));
+        // shareJson carries flagged/reviewed markers only when flagged
+        JSONObject fj=new JSONObject(Community.shareJson(chain,"d","me","Other"));
+        ck("flagged json markers", fj.optBoolean("flagged")&&!fj.optBoolean("reviewed",true)&&fj.has("flagReason"));
+        ck("safe json no flag markers", !new JSONObject(sj).has("flagged"));
+        // Held-for-review logic: explicit flagged+unreviewed held; legacy/reviewed visible
+        Community.Item it=new Community.Item();
+        ck("legacy item visible", !it.heldForReview());
+        it.flagged=true; ck("flagged unreviewed held", it.heldForReview());
+        it.reviewed=true; ck("flagged reviewed visible", !it.heldForReview());
         System.out.println("PASS "+pass+" FAIL "+fail);
     }
 }

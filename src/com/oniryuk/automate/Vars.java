@@ -51,7 +51,9 @@ public class Vars {
         if(vars==null||vars.isEmpty()) return "";
         StringBuilder sb=new StringBuilder(" vars:");
         for(Map.Entry<String,String> e:new TreeMap<>(vars).entrySet()){
-            String v=e.getValue(); if(v.length()>80) v=v.substring(0,80)+"…";
+            String k=e.getKey(); String v=e.getValue();
+            if(k.startsWith("NOTIF_")||k.equals("LOC")||k.equals("LAT")||k.equals("LON")||k.contains("PASSWORD")||k.equals("READ")||k.equals("FILE")) v="[redacted]";
+            else if(v.length()>80) v=v.substring(0,80)+"…";
             sb.append(" %").append(e.getKey()).append("=").append(v.replace("\n"," | ")); }
         return sb.toString();
     }
