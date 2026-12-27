@@ -5,7 +5,8 @@ set -e
 cd "$(dirname "$0")"
 export JAVA_HOME="${JAVA_HOME:-$HOME/workspace/tools/jdk-17}"
 SDK="${ANDROID_HOME:-$HOME/workspace/tools/android-sdk}"
-BT="$SDK/build-tools/34.0.0"; JAR="$SDK/platforms/android-34/android.jar"
+BT="$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)"; BT="${BT%/}"
+JAR="$(ls "$SDK"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -1)"
 export PATH="$JAVA_HOME/bin:$PATH"
 rm -rf build && mkdir -p build/gen build/classes build/dex
 "$BT/aapt2" compile --dir res -o build/res.zip
