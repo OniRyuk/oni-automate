@@ -1,4 +1,4 @@
-# Community review — flagged tier (Scott, 2026-12-20)
+# Community review — flagged tier (maintainer, 2026-12-20)
 
 Three tiers for community flows. Personal flows are unrestricted.
 
@@ -28,13 +28,13 @@ Three tiers for community flows. Personal flows are unrestricted.
   visible with a ⚠ badge and a preview warning instead of vanishing.
 - No paywall: F-Droid-compatible, CashApp tips model unchanged.
 
-## Scott's approval step (GitHub side, his go required)
+## maintainer approval step (GitHub side, his go required)
 
-Nothing here is pushed automatically. To approve a flagged flow, Scott:
+Nothing here is pushed automatically. To approve a flagged flow, maintainer:
 1. Reviews the PR/file in `flows-pending/` — does it do only what it claims?
 2. Moves the file to `flows/` and sets `"reviewed": true` in its JSON.
 3. Merges. It then appears in Community (still badged ⚠, imports start OFF).
 
-Optional repo-side extras Scott may add later (not done): a `flagged` /
+Optional repo-side extras maintainer may add later (not done): a `flagged` /
 `pending-review` label, a PR template asking submitters to explain sensitive
 actions, and branch protection requiring his review on `flows/**`.

@@ -40,12 +40,12 @@ public class Community {
         }
         return null;
     }
-    /** Flagged tier (Scott, 2026-12-20): sensitive-but-allowed actions.
+    /** Flagged tier (maintainer, 2026-12-20): sensitive-but-allowed actions.
      *  Clipboard + open-app can chain into Termux (write command, open
      *  Termux, paste), and DND/volume/TTS/maps/alarm/ringer/media change
      *  device state or speak/announce on someone else's phone. Such flows
      *  are not blocked, but are auto-flagged on submission and held from
-     *  the Community list until Scott reviews them and confirms the
+     *  the Community list until maintainer reviews them and confirms the
      *  feature is acceptable for what it claims to do (he marks the flow
      *  JSON "reviewed":true when approving). Personal flows unrestricted. */
     static boolean flaggedAction(int a){
@@ -64,7 +64,7 @@ public class Community {
             +"only what it claims."; }
     public static class Item { public Flow flow; public String description="",author="unknown",category=""; public int downloads=0;
         /** flagged/reviewed as declared in the flow JSON. New submissions set
-         *  flagged=true, reviewed=false; Scott sets reviewed=true on approval.
+         *  flagged=true, reviewed=false; maintainer sets reviewed=true on approval.
          *  Legacy flows merged before the flagged tier have neither field:
          *  they were already reviewed to get merged, so they stay visible
          *  with a warning badge instead of vanishing. */
@@ -107,10 +107,10 @@ public class Community {
             String flag=flaggedReason(f);
             if(flag!=null){ o.put("flagged",true); o.put("reviewed",false); o.put("flagReason",flag); }
             return o.toString(2); }catch(Exception e){ return "{}"; } }
-    /** GitHub-side pause (Scott, 2026-12-20): flagged submissions go to
+    /** GitHub-side pause (maintainer, 2026-12-20): flagged submissions go to
      *  flows-pending/ in the community repo, never flows/. fetch() only
      *  reads flows/, so a flagged flow cannot appear in Community even if
-     *  merged as-is. Scott approves by moving it to flows/ and setting
+     *  merged as-is. maintainer approves by moving it to flows/ and setting
      *  "reviewed":true in its JSON. See docs/community-review.md. */
     public static String submissionDir(Flow f){ return flaggedReason(f)!=null?"flows-pending":"flows"; }
     public static String submissionTitle(Flow f){

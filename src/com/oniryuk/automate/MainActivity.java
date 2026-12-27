@@ -1105,7 +1105,7 @@ public class MainActivity extends Activity {
         java.util.List<Community.Item> out=new ArrayList<>();
         String q=commQuery.toLowerCase(Locale.US);
         for(Community.Item it:commItems){
-            if(it.heldForReview()) continue; // flagged tier: held until Scott reviews
+            if(it.heldForReview()) continue; // flagged tier: held until maintainer reviews
             if(commCat.equals("★ Recommended")&&!isRecommended(it)) continue;
             if(!commCat.equals("All")&&!commCat.equals("★ Recommended")&&!commCategory(it).equals(commCat)) continue;
             if(!q.isEmpty()&&!(it.flow.name+" "+it.description+" "+it.author+" "+commCategory(it))
